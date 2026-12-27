@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Oficina do Corpo — Treinos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body { background-color: #090d16; color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-32 select-none">
+
+  <!-- TOP BAR -->
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+    <div>
+      <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400" id="statusDot"></span>
+        Oficina do Corpo
+      </h1>
+      <p class="text-xs text-slate-400" id="statusText">Sincronizando ficha...</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="abrirModalMedidas()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700">
+        📏 Medidas
+      </button>
+      <button onclick="carregarFicha(true)" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700" title="Sincronizar">
+        🔄
+      </button>
+    </div>
+  </header>
+
+  <!-- TELA 1: SELEÇÃO DE TREINO -->
+  <main class="max-w-lg mx-auto px-4 pt-4">
+    <div class="grid grid-cols-4 gap-2 mb-4">
+      <button onclick="selecionarTreino('A')" id="tab-A" class="tab-btn py-3 rounded-xl font-bold text-sm border border-slate-800 bg-slate-900 text-slate-300 transition">
+        TREINO A<br><span class="text-[10px] font-normal opacity-75">Costas/Braço</span>
+      </button>
+      <button onclick="selecionarTreino('B')" id="tab-B" class="tab-btn py-3 rounded-xl font-bold text-sm border border-slate-800 bg-slate-900 text-slate-300 transition">
+        TREINO B<br><span class="text-[10px] font-normal opacity-75">Peito/Ombro</span>
+      </button>
+      <button onclick="selecionarTreino('C')" id="tab-C" class="tab-btn py-3 rounded-xl font-bold text-sm border border-slate-800 bg-slate-900 text-slate-300 transition">
+        TREINO C<br><span class="text-[10px] font-normal opacity-75">Pernas/Core</span>
+      </button>
+      <button onclick="selecionarTreino('D')" id="tab-D" class="tab-btn py-3 rounded-xl font-bold text-sm border border-slate-800 bg-slate-900 text-slate-300 transition">
+        TREINO D<br><span class="text-[10px] font-normal opacity-75">Sup. Compl.</span>
+      </button>
+    </div>
+
+    <!-- OBSERVAÇÃO DA SESSÃO -->
+    <div class="mb-4">
+      <input type="text" id="obsSessao" placeholder="Nota do dia (ex: Pós-sítio, dormi bem, academia cheia...)"
+        class="w-full bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+    </div>
+
+    <!-- LISTA DE EXERCÍCIOS -->
+    <div id="listaExercicios" class="space-y-4">
+      <div class="text-center py-12 text-slate-500 text-sm">Carregando exercícios...</div>
+    </div>
+
+    <!-- BOTÕES DE FINALIZAÇÃO -->
+    <div class="mt-8 space-y-3" id="areaFinalizar" style="display:none;">
+      <button onclick="salvarTreinoCompleto()" id="btnSalvar"
+        class="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-bold text-base shadow-lg shadow-emerald-950/50 transition flex items-center justify-center gap-2">
+        ☁️ Salvar na Planilha & Copiar Resumo
+      </button>
+      <button onclick="copiarResumoApenas()"
+        class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-sm border border-slate-700 transition">
+        📋 Apenas Copiar Resumo para o Notebook
+      </button>
+    </div>
+  </main>
+
+  <!-- BARRA FLUTUANTE DO CRONÔMETRO DE DESCANSO -->
+  <div id="timerBar" class="fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur border-t border-slate-800 px-4 py-3">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Descanso</span>
+        <span id="timerDisplay" class="text-2xl font-mono font-bold text-emerald-400">01:30</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="iniciarTimer(60)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-xs font-semibold text-slate-200 active:bg-emerald-600">60s</button>
+        <button onclick="iniciarTimer(90)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-xs font-semibold text-slate-200 active:bg-emerald-600">90s</button>
+        <button onclick="iniciarTimer(120)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-xs font-semibold text-slate-200 active:bg-emerald-600">2m</button>
+        <button onclick="pararTimer()" class="px-2.5 py-1.5 rounded-lg bg-rose-950/80 border border-rose-800/60 text-xs font-semibold text-rose-300">Zerar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE MEDIDAS CORPORAIS -->
+  <div id="modalMedidas" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-end sm:items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[85vh] overflow-y-auto p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-bold text-white">📏 Check-in de Medidas (cm / kg)</h2>
+        <button onclick="fecharModalMedidas()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-3 text-sm">
+        <div><label class="text-xs text-slate-400">Peso (kg)</label><input id="m_peso" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+        <div><label class="text-xs text-slate-400">Pescoço (cm)</label><input id="m_pescoco" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+        <div><label class="text-xs text-slate-400">Peitoral (cm)</label><input id="m_peitoral" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+        <div><label class="text-xs text-slate-400">Cintura Real (cm)</label><input id="m_cintura_real" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+        <div><label class="text-xs text-slate-400">Cintura Umbigo</label><input id="m_cintura_umbigo" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+        <div><label class="text-xs text-slate-400">Flancos / Culote</label><input id="m_flancos" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+        <div><label class="text-xs text-slate-400">Quadril (cm)</label><input id="m_quadril" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+        <div><label class="text-xs text-slate-400">Glúteos (cm)</label><input id="m_gluteos" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+        <div><label class="text-xs text-slate-400">Braço Dir. (cm)</label><input id="m_braco_dir" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+        <div><label class="text-xs text-slate-400">Braço Esq. (cm)</label><input id="m_braco_esq" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+        <div><label class="text-xs text-slate-400">Antebraço Dir.</label><input id="m_ant_dir" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+        <div><label class="text-xs text-slate-400">Antebraço Esq.</label><input id="m_ant_esq" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+        <div><label class="text-xs text-slate-400">Coxa (cm)</label><input id="m_coxa" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+        <div><label class="text-xs text-slate-400">Panturrilha (cm)</label><input id="m_panturrilha" type="number" step="0.1" class="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white"></div>
+      </div>
+      <button onclick="enviarMedidas()" id="btnSalvarMedidas" class="w-full mt-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-sm text-white">
+        Salvar Medidas na Planilha
+      </button>
+    </div>
+  </div>
+
+  <!-- TOAST DE FEEDBACK -->
+  <div id="toast" class="fixed top-16 inset-x-4 z-50 max-w-md mx-auto bg-emerald-600 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl hidden text-center"></div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbyIADueh5m62iDZKtJGOvL2p7_AUuJul2ozQg2588Gr-7dhvO3yRg1tO-7LYtZEF3o_/exec";
+
+    // Backup local calibrado caso abra offline na primeira vez
+    const FALLBACK_FICHA = [
+      {id:"A1",treino:"A",ordem:1,exercicio:"Puxador Frontal (Pulldown)",series_alvo:3,reps_faixa:"6-8",carga_atual:7,unidade:"placas",meta_texto:"Consolidar 8 reps limpas com 7 placas",alerta_seguranca:"Travar ombro esq. para baixo"},
+      {id:"A2",treino:"A",ordem:2,exercicio:"Remada Inclinada Articulada",series_alvo:3,reps_faixa:"6-8",carga_atual:15,unidade:"kg/lado",meta_texto:"Manter 15 kg/lado com controle",alerta_seguranca:"Peito apoiado; sem tranco lombar"},
+      {id:"A3",treino:"A",ordem:3,exercicio:"Pulldown Braços Estendidos (Polia)",series_alvo:3,reps_faixa:"8-12",carga_atual:3,unidade:"placas",meta_texto:"Tronco inclinado ~15-20°; foco na dorsal",alerta_seguranca:"Não forçar ombro esq. acima da linha"},
+      {id:"A4",treino:"A",ordem:4,exercicio:"Face Pull (Polia)",series_alvo:3,reps_faixa:"10-12",carga_atual:3,unidade:"placas",meta_texto:"Manter 3 placas; puxar na linha dos olhos",alerta_seguranca:"Rotação externa controlada"},
+      {id:"A5",treino:"A",ordem:5,exercicio:"Rosca Alternada com Halteres",series_alvo:3,reps_faixa:"8-12",carga_atual:8,unidade:"kg/lado",meta_texto:"Consolidar 8 kg/lado iniciando pelo esq.",alerta_seguranca:"Iniciar pelo esq.; igualar reps no dir."},
+      {id:"A6",treino:"A",ordem:6,exercicio:"Rosca Martelo com Halteres",series_alvo:3,reps_faixa:"8-12",carga_atual:8,unidade:"kg/lado",meta_texto:"Igualar repetições pelo braço esquerdo",alerta_seguranca:"Iniciar pelo esq.; sem balançar tronco"},
+      {id:"A7",treino:"A",ordem:7,exercicio:"Tríceps na Polia com Corda",series_alvo:3,reps_faixa:"8-12",carga_atual:4,unidade:"placas",meta_texto:"Manter 4 placas abrindo bem no final",alerta_seguranca:"Parar em 180° (sem hiperestender)"},
+      {id:"B1",treino:"B",ordem:1,exercicio:"Supino Inclinado Articulado",series_alvo:3,reps_faixa:"6-8",carga_atual:16,unidade:"kg/lado",meta_texto:"Estrear 16-17 kg/lado buscando 6-8 reps",alerta_seguranca:"Escápulas fechadas; ombro esq. baixo"},
+      {id:"B2",treino:"B",ordem:2,exercicio:"Crucifixo na Máquina (Peck Deck)",series_alvo:3,reps_faixa:"8-12",carga_atual:6,unidade:"placas",meta_texto:"Evoluir de 12, 9, 8 até fechar 3x12",alerta_seguranca:"Cotovelos semiflexionados; ombro firme"},
+      {id:"B3",treino:"B",ordem:3,exercicio:"Elevação Lateral com Halteres",series_alvo:4,reps_faixa:"8-12",carga_atual:8,unidade:"kg/lado",meta_texto:"Consolidar 8 kg/lado (12, 10, 8 -> 4x10-12)",alerta_seguranca:"Parar nos 90°; não subir trapézio esq."},
+      {id:"B4",treino:"B",ordem:4,exercicio:"Tríceps Pulley Corda",series_alvo:3,reps_faixa:"8-12",carga_atual:5,unidade:"placas",meta_texto:"Evoluir de 12, 11, 10 para 3x12 limpas",alerta_seguranca:"Parar em 180°; cotovelos colados"},
+      {id:"B5",treino:"B",ordem:5,exercicio:"Tríceps Unilateral Polia Alta (Supinado)",series_alvo:3,reps_faixa:"8-12",carga_atual:2,unidade:"placas",meta_texto:"Estrear no lugar do Coice (palma p/ cima)",alerta_seguranca:"Iniciar pelo esq.; parar em 180°"},
+      {id:"B6",treino:"B",ordem:6,exercicio:"Rosca na Polia Baixa",series_alvo:3,reps_faixa:"8-12",carga_atual:6,unidade:"placas",meta_texto:"Fechar teto de 3x12 (último: 12, 12, 10)",alerta_seguranca:"Parar em 180°; sem jogar lombar"},
+      {id:"C1",treino:"C",ordem:1,exercicio:"Leg Press 45°",series_alvo:3,reps_faixa:"6-8",carga_atual:180,unidade:"kg_total",meta_texto:"Consolidar 3x8 limpas (último: 8, 8, 7)",alerta_seguranca:"Pés no meio; joelho alinhado; aquecer antes"},
+      {id:"C2",treino:"C",ordem:2,exercicio:"Cadeira Extensora",series_alvo:3,reps_faixa:"8-12",carga_atual:8,unidade:"placas",meta_texto:"Estrear 8 placas (40kg) buscando 8-10 reps",alerta_seguranca:"Não travar joelhos no topo; descer lento"},
+      {id:"C3",treino:"C",ordem:3,exercicio:"Mesa Flexora",series_alvo:3,reps_faixa:"8-12",carga_atual:5,unidade:"placas",meta_texto:"Evoluir de 10, 10, 9 para 3x11-12 reps",alerta_seguranca:"Manter quadril colado no estofado"},
+      {id:"C4",treino:"C",ordem:4,exercicio:"Banco Sóleo (Panturrilha)",series_alvo:4,reps_faixa:"8-12",carga_atual:40,unidade:"kg_total",meta_texto:"Retomar 4x10-12 com pausa de 1s embaixo",alerta_seguranca:"Centro alinhado; proteger tornozelo dir."},
+      {id:"C5",treino:"C",ordem:5,exercicio:"Elevação de Pernas na Paralela",series_alvo:3,reps_faixa:"8-15",carga_atual:0,unidade:"peso_corpo",meta_texto:"Buscar 3x11-12 (ou Rodinha em casa)",alerta_seguranca:"Subir controlando sem balançar"},
+      {id:"C6",treino:"C",ordem:6,exercicio:"Prancha Abdominal",series_alvo:3,reps_faixa:"35-45s",carga_atual:0,unidade:"peso_corpo",meta_texto:"Manter 3x40-45s com retroversão pélvica",alerta_seguranca:"Umbigo para trás e glúteos travados"},
+      {id:"D1",treino:"D",ordem:1,exercicio:"Puxador Triângulo",series_alvo:3,reps_faixa:"6-8",carga_atual:9,unidade:"placas",meta_texto:"Entrar direto com 9 placas para 3x6-8",alerta_seguranca:"Puxar até o peito sem jogar tronco atrás"},
+      {id:"D2",treino:"D",ordem:2,exercicio:"Remada Baixa (Triângulo)",series_alvo:3,reps_faixa:"8-12",carga_atual:7,unidade:"placas",meta_texto:"Buscar 3x11-12 repetições limpas",alerta_seguranca:"Coluna neutra; fechar escápulas atrás"},
+      {id:"D3",treino:"D",ordem:3,exercicio:"Supino Reto com Barra",series_alvo:3,reps_faixa:"6-8",carga_atual:15,unidade:"kg/lado",meta_texto:"Estrear 15 kg/lado buscando 3x6-8 reps",alerta_seguranca:"Pés firmes no chão; ombro esq. travado"},
+      {id:"D4",treino:"D",ordem:4,exercicio:"Elevação Lateral com Halteres",series_alvo:3,reps_faixa:"10-12",carga_atual:6,unidade:"kg/lado",meta_texto:"Manter 6 kg/lado (volume extra controlado)",alerta_seguranca:"Parar nos 90° sem roubar com trapézio"},
+      {id:"D5",treino:"D",ordem:5,exercicio:"Rosca Direta na Polia",series_alvo:3,reps_faixa:"8-12",carga_atual:6,unidade:"placas",meta_texto:"Estrear 6 placas buscando 3x8-10 reps",alerta_seguranca:"Cotovelos fixos ao lado do tronco"},
+      {id:"D6",treino:"D",ordem:6,exercicio:"Rosca Scott com Barra W",series_alvo:3,reps_faixa:"8-12",carga_atual:5,unidade:"kg/lado",meta_texto:"Buscar 3x10-12 repetições limpas",alerta_seguranca:"Tirar barra meio em pé; parar em ~175-180°"},
+      {id:"D7",treino:"D",ordem:7,exercicio:"Tríceps Testa na Polia",series_alvo:3,reps_faixa:"8-12",carga_atual:4,unidade:"placas",meta_texto:"Consolidar 3x10-12 com 4 placas",alerta_seguranca:"Base tesoura; polia linha peito/cintura"}
+    ];
+
+    let fichaData = [];
+    let treinoAtual = localStorage.getItem('ultimo_treino') || 'A';
+    let estadoSessao = JSON.parse(localStorage.getItem('estado_sessao') || '{}');
+    let timerInterval = null;
+    let segundosRestantes = 90;
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed top-16 inset-x-4 z-50 max-w-md mx-auto ${isError ? 'bg-rose-600' : 'bg-emerald-600'} text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-xl text-center`;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+
+    async function carregarFicha(forceToast = false) {
+      const dot = document.getElementById('statusDot');
+      const txt = document.getElementById('statusText');
+      txt.textContent = "Conectando ao Google Sheets...";
+      dot.className = "inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse";
+
+      try {
+        const res = await fetch(`${API_URL}?action=getFicha`);
+        const json = await res.json();
+        if (json.status === 'success' && Array.isArray(json.ficha) && json.ficha.length > 0) {
+          fichaData = json.ficha;
+          localStorage.setItem('ficha_cache', JSON.stringify(fichaData));
+          dot.className = "inline-block w-2.5 h-2.5 rounded-full bg-emerald-400";
+          txt.textContent = "Conectado • Planilha sincronizada";
+          if (forceToast) showToast("Ficha atualizada da planilha!");
+        } else {
+          throw new Error("Resposta inválida");
+        }
+      } catch (e) {
+        const cache = localStorage.getItem('ficha_cache');
+        fichaData = cache ? JSON.parse(cache) : FALLBACK_FICHA;
+        dot.className = "inline-block w-2.5 h-2.5 rounded-full bg-sky-400";
+        txt.textContent = "Modo Offline • Usando ficha salva";
+        if (forceToast) showToast("Sem internet — usando ficha local", true);
+      }
+      selecionarTreino(treinoAtual);
+    }
+
+    function selecionarTreino(letra) {
+      treinoAtual = letra;
+      localStorage.setItem('ultimo_treino', letra);
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-emerald-600', 'text-white', 'border-emerald-500');
+        btn.classList.add('bg-slate-900', 'text-slate-300', 'border-slate-800');
+      });
+      const activeBtn = document.getElementById(`tab-${letra}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('bg-slate-900', 'text-slate-300', 'border-slate-800');
+        activeBtn.classList.add('bg-emerald-600', 'text-white', 'border-emerald-500');
+      }
+
+      renderizarExercicios();
+    }
+
+    function getRepsPadrao(faixa) {
+      if (!faixa) return 10;
+      const str = String(faixa);
+      if (str.includes('s')) return 40;
+      const parts = str.split('-');
+      return parseInt(parts[0], 10) || 8;
+    }
+
+    function formatUnidade(u) {
+      if (u === 'kg/lado') return 'kg/lado';
+      if (u === 'kg_total') return 'kg';
+      if (u === 'placas') return 'placas';
+      return 'peso corpo';
+    }
+
+    function renderizarExercicios() {
+      const container = document.getElementById('listaExercicios');
+      const exercicios = fichaData.filter(item => item.treino === treinoAtual).sort((a, b) => a.ordem - b.ordem);
+
+      if (exercicios.length === 0) {
+        container.innerHTML = `<div class="text-center py-10 text-slate-400">Nenhum exercício encontrado para o Treino ${treinoAtual}.</div>`;
+        document.getElementById('areaFinalizar').style.display = 'none';
+        return;
+      }
+
+      document.getElementById('areaFinalizar').style.display = 'block';
+
+      container.innerHTML = exercicios.map(ex => {
+        if (!estadoSessao[ex.id]) {
+          const repsInit = getRepsPadrao(ex.reps_faixa);
+          estadoSessao[ex.id] = {
+            atualizarFicha: false,
+            series: Array.from({ length: Number(ex.series_alvo) || 3 }, (_, idx) => ({
+              num: idx + 1,
+              carga: Number(ex.carga_atual) || 0,
+              reps: repsInit,
+              feita: false,
+              nota: ''
+            }))
+          };
+        }
+
+        const st = estadoSessao[ex.id];
+        const isPesoCorpo = ex.unidade === 'peso_corpo';
+
+        const seriesHtml = st.series.map((s, idx) => `
+          <div class="flex items-center justify-between gap-2 py-2 px-2.5 rounded-xl border ${s.feita ? 'bg-emerald-950/40 border-emerald-700/60' : 'bg-slate-950/70 border-slate-800/80'}">
+            <span class="text-xs font-bold text-slate-400 w-7">S${s.num}</span>
+
+            <!-- CARGA -->
+            <div class="flex items-center gap-1">
+              ${isPesoCorpo ? `<span class="text-xs text-slate-400 px-2">Corpo</span>` : `
+                <button onclick="alterarValor('${ex.id}', ${idx}, 'carga', -1)" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-200 font-bold active:bg-slate-700">-</button>
+                <input type="number" step="0.5" value="${s.carga}" onchange="setValorDireto('${ex.id}', ${idx}, 'carga', this.value)"
+                  class="w-12 text-center bg-transparent font-bold text-sm text-white focus:outline-none" />
+                <button onclick="alterarValor('${ex.id}', ${idx}, 'carga', 1)" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-200 font-bold active:bg-slate-700">+</button>
+              `}
+            </div>
+
+            <!-- REPS -->
+            <div class="flex items-center gap-1">
+              <button onclick="alterarValor('${ex.id}', ${idx}, 'reps', -1)" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-200 font-bold active:bg-slate-700">-</button>
+              <span class="w-9 text-center font-bold text-sm text-amber-300">${s.reps}${String(ex.reps_faixa).includes('s') ? 's' : ''}</span>
+              <button onclick="alterarValor('${ex.id}', ${idx}, 'reps', 1)" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-200 font-bold active:bg-slate-700">+</button>
+            </div>
+
+            <!-- CHECK -->
+            <button onclick="toggleSerie('${ex.id}', ${idx})"
+              class="w-9 h-9 rounded-xl font-bold text-sm flex items-center justify-center transition ${s.feita ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-900/50' : 'bg-slate-800 text-slate-400 border border-slate-700'}">
+              ✓
+            </button>
+          </div>
+        `).join('');
+
+        return `
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-sm">
+            <div class="flex items-start justify-between gap-2 mb-1.5">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Exercício ${ex.ordem} • ${ex.series_alvo}x${ex.reps_faixa}</span>
+                <h3 class="text-base font-bold text-white leading-snug">${ex.exercicio}</h3>
+              </div>
+              <span class="px-2 py-1 rounded-lg bg-slate-800 text-xs font-semibold text-slate-300 whitespace-nowrap">
+                ${isPesoCorpo ? 'Peso Corpo' : `${ex.carga_atual} ${formatUnidade(ex.unidade)}`}
+              </span>
+            </div>
+
+            <!-- ALERTA DE SEGURANÇA ARTICULAR -->
+            ${ex.alerta_seguranca ? `
+              <div class="mb-2 px-2.5 py-1.5 rounded-lg bg-amber-950/40 border border-amber-800/50 text-xs text-amber-200 flex items-center gap-1.5">
+                <span>⚠️</span><span>${ex.alerta_seguranca}</span>
+              </div>
+            ` : ''}
+
+            <!-- META DA SEMANA -->
+            <p class="text-xs text-slate-400 mb-3">🎯 ${ex.meta_texto}</p>
+
+            <!-- SÉRIES -->
+            <div class="space-y-2 mb-3">
+              ${seriesHtml}
+            </div>
+
+            <!-- RODAPÉ DO CARD -->
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs">
+              <button onclick="adicionarSerie('${ex.id}')" class="text-slate-400 hover:text-white font-medium">+ Série</button>
+              <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                <input type="checkbox" ${st.atualizarFicha ? 'checked' : ''} onchange="toggleAtualizarFicha('${ex.id}', this.checked)"
+                  class="rounded bg-slate-800 border-slate-700 text-emerald-500 focus:ring-0" />
+                <span>Atualizar carga base</span>
+              </label>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      salvarEstadoLocal();
+    }
+
+    function alterarValor(exId, serieIdx, campo, delta) {
+      const s = estadoSessao[exId].series[serieIdx];
+      let passo = delta;
+      if (campo === 'carga' && s.carga >= 40) passo = delta * 5; // Incremento de 5kg no Leg Press / Sóleo
+      s[campo] = Math.max(0, Number(s[campo]) + passo);
+      renderizarExercicios();
+    }
+
+    function setValorDireto(exId, serieIdx, campo, val) {
+      estadoSessao[exId].series[serieIdx][campo] = Math.max(0, parseFloat(val) || 0);
+      salvarEstadoLocal();
+    }
+
+    function toggleSerie(exId, serieIdx) {
+      const s = estadoSessao[exId].series[serieIdx];
+      s.feita = !s.feita;
+      if (s.feita) {
+        const isCompostoPesado = ['A1','A2','B1','C1','D1','D3'].includes(exId);
+        iniciarTimer(isCompostoPesado ? 120 : 90);
+      }
+      renderizarExercicios();
+    }
+
+    function adicionarSerie(exId) {
+      const list = estadoSessao[exId].series;
+      const ultima = list[list.length - 1] || { carga: 0, reps: 10 };
+      list.push({ num: list.length + 1, carga: ultima.carga, reps: ultima.reps, feita: false, nota: '' });
+      renderizarExercicios();
+    }
+
+    function toggleAtualizarFicha(exId, checked) {
+      estadoSessao[exId].atualizarFicha = checked;
+      salvarEstadoLocal();
+    }
+
+    function salvarEstadoLocal() {
+      localStorage.setItem('estado_sessao', JSON.stringify(estadoSessao));
+    }
+
+    // CRONÔMETRO
+    function iniciarTimer(segundos) {
+      clearInterval(timerInterval);
+      segundosRestantes = segundos;
+      atualizarDisplayTimer();
+      timerInterval = setInterval(() => {
+        segundosRestantes--;
+        atualizarDisplayTimer();
+        if (segundosRestantes <= 0) {
+          clearInterval(timerInterval);
+          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+          showToast("⏰ Descanso finalizado! Bora para a próxima série.");
+        }
+      }, 1000);
+    }
+
+    function pararTimer() {
+      clearInterval(timerInterval);
+      segundosRestantes = 0;
+      atualizarDisplayTimer();
+    }
+
+    function atualizarDisplayTimer() {
+      const min = String(Math.floor(segundosRestantes / 60)).padStart(2, '0');
+      const sec = String(segundosRestantes % 60).padStart(2, '0');
+      const el = document.getElementById('timerDisplay');
+      el.textContent = `${min}:${sec}`;
+      el.className = segundosRestantes <= 10 && segundosRestantes > 0
+        ? "text-2xl font-mono font-bold text-rose-400 animate-pulse"
+        : "text-2xl font-mono font-bold text-emerald-400";
+    }
+
+    // GERAR RESUMO FORMATADO PARA O NOTEBOOK
+    function gerarTextoResumo() {
+      const exercicios = fichaData.filter(item => item.treino === treinoAtual).sort((a, b) => a.ordem - b.ordem);
+      const obs = document.getElementById('obsSessao').value.trim();
+      const hoje = new Date().toLocaleDateString('pt-BR');
+      const NL = String.fromCharCode(10);
+      let linhas = [`📋 *Registro Treino ${treinoAtual} (${hoje})*`];
+      if (obs) linhas.push(`📝 Obs: ${obs}`);
+      linhas.push('');
+
+      exercicios.forEach(ex => {
+        const st = estadoSessao[ex.id];
+        if (!st) return;
+        const feitas = st.series.filter(s => s.feita);
+        if (feitas.length === 0) return;
+
+        const repsStr = feitas.map(s => s.reps).join(', ');
+        const cargaMax = Math.max(...feitas.map(s => s.carga));
+        const unid = ex.unidade === 'peso_corpo' ? 'peso do corpo' : `${cargaMax} ${formatUnidade(ex.unidade)}`;
+        linhas.push(`${ex.ordem}. ${ex.exercicio}: ${unid} — ${repsStr}`);
+      });
+
+      return linhas.join(NL);
+    }
+
+
+    function copiarResumoApenas() {
+      const texto = gerarTextoResumo();
+      navigator.clipboard.writeText(texto).then(() => {
+        showToast("📋 Resumo copiado! Cole no seu Notebook.");
+      });
+    }
+
+    async function salvarTreinoCompleto() {
+      const exercicios = fichaData.filter(item => item.treino === treinoAtual).sort((a, b) => a.ordem - b.ordem);
+      const obs = document.getElementById('obsSessao').value.trim();
+      const seriesPayload = [];
+
+      exercicios.forEach(ex => {
+        const st = estadoSessao[ex.id];
+        if (!st) return;
+        const feitas = st.series.filter(s => s.feita);
+        feitas.forEach((s, i) => {
+          seriesPayload.push({
+            treino: treinoAtual,
+            exercicio_id: ex.id,
+            exercicio_nome: ex.exercicio,
+            serie: s.num,
+            carga: s.carga,
+            reps: s.reps,
+            unidade: ex.unidade,
+            nota_serie: s.nota || '',
+            atualizar_ficha: (st.atualizarFicha && i === feitas.length - 1)
+          });
+        });
+      });
+
+      if (seriesPayload.length === 0) {
+        showToast("Marque pelo menos uma série (✓) antes de salvar!", true);
+        return;
+      }
+
+      const btn = document.getElementById('btnSalvar');
+      btn.disabled = true;
+      btn.textContent = "⏳ Salvando na planilha...";
+
+      try {
+        await fetch(API_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'salvarTreino',
+            obs_sessao: obs,
+            series: seriesPayload
+          })
+        });
+
+        const resumo = gerarTextoResumo();
+        await navigator.clipboard.writeText(resumo).catch(() => {});
+
+        // Limpa marcações do treino atual após salvar
+        exercicios.forEach(ex => delete estadoSessao[ex.id]);
+        document.getElementById('obsSessao').value = '';
+        salvarEstadoLocal();
+        renderizarExercicios();
+
+        showToast("✅ Salvo no Google Sheets & Resumo copiado!");
+      } catch (err) {
+        showToast("Erro ao enviar. Verifique sua conexão.", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "☁️ Salvar na Planilha & Copiar Resumo";
+      }
+    }
+
+    // MODAL MEDIDAS
+    function abrirModalMedidas() { document.getElementById('modalMedidas').classList.remove('hidden'); }
+    function fecharModalMedidas() { document.getElementById('modalMedidas').classList.add('hidden'); }
+
+    async function enviarMedidas() {
+      const btn = document.getElementById('btnSalvarMedidas');
+      btn.disabled = true;
+      btn.textContent = "Salvando...";
+
+      const medidas = {
+        peso_kg: document.getElementById('m_peso').value,
+        pescoco: document.getElementById('m_pescoco').value,
+        peitoral: document.getElementById('m_peitoral').value,
+        cintura_real: document.getElementById('m_cintura_real').value,
+        cintura_umbigo: document.getElementById('m_cintura_umbigo').value,
+        flancos: document.getElementById('m_flancos').value,
+        quadril: document.getElementById('m_quadril').value,
+        gluteos: document.getElementById('m_gluteos').value,
+        braco_dir: document.getElementById('m_braco_dir').value,
+        braco_esq: document.getElementById('m_braco_esq').value,
+        antebraco_dir: document.getElementById('m_ant_dir').value,
+        antebraco_esq: document.getElementById('m_ant_esq').value,
+        coxa: document.getElementById('m_coxa').value,
+        panturrilha: document.getElementById('m_panturrilha').value
+      };
+
+      try {
+        await fetch(API_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'salvarMedidas', medidas })
+        });
+        fecharModalMedidas();
+        showToast("📏 Medidas salvas na aba Corpo_e_Medidas!");
+      } catch (e) {
+        showToast("Erro ao salvar medidas.", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Salvar Medidas na Planilha";
+      }
+    }
+
+    // INICIALIZAÇÃO
+    carregarFicha();
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }    
+  </script>
+</body>
+</html>
