@@ -10,15 +10,15 @@
   "orientation": "portrait",
   "icons": [
     {
-      "src": "./icon.jpg",
+      "src": "./icon.png",
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icon.jpg",
+      "src": "./icon.png",
       "sizes": "1024x1024",
-      "type": "image/jpg",
+      "type": "image/png",
       "purpose": "maskable"
     }
   ]
